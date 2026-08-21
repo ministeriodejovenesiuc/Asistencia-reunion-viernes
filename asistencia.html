@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Asistencia Semanal</title>
+    <style>
+        :root {
+            --primary: #00bcd4; /* Cian acorde a tu estilo */
+            --secondary: #e91e63; /* Magenta */
+            --dark: #333;
+            --light: #f9f9f9;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 950px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        h1, h2 {
+            color: var(--dark);
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        form {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        input, button, select {
+            padding: 10px 12px;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+        input {
+            flex: 1;
+            min-width: 180px;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .btn-danger {
+            background-color: var(--secondary);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            overflow-x: auto;
+            display: block;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f1f1f1;
+        }
+        .checkbox-cell {
+            text-align: center;
+        }
+        input[type="checkbox"] {
+            transform: scale(1.3);
+            cursor: pointer;
+        }
+        .stats {
+            font-weight: bold;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Control de Asistencia Semanal</h1>
+
+    <!-- Sección 1: Inscribir Persona -->
+    <div class="section">
+        <h2>Inscribir Nuevo Asistente</h2>
+        <form id="form-persona">
+            <input type="text" id="nombre-persona" placeholder="Nombre completo" required>
+            <input type="date" id="nacimiento-persona" title="Fecha de nacimiento" required>
+            <input type="text" id="contacto-persona" placeholder="Contacto (Opcional)">
+            <button type="submit">Inscribir</button>
+        </form>
+    </div>
+
+    <!-- Sección 2: Pasar Lista -->
+    <div class="section">
+        <h2>Registro de Asistencia</h2>
+        <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <label for="fecha-reunion"><strong>Fecha de la Reunión:</strong></label>
+            <input type="date" id="fecha-reunion" style="flex: 0; min-width: auto;">
+        </div>
+
+        <table id="tabla-asistencia">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Nacimiento</th>
+                    <th>Contacto</th>
+                    <th class="checkbox-cell">Asistió</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="lista-asistencia-body">
+                <!-- Se llena dinámicamente -->
+            </tbody>
+        </table>
+        <button id="guardar-asistencia" style="margin-top: 15px;">Guardar Asistencia del Día</button>
+    </div>
+<!-- Sección 3: Resumen e Historial -->
+    <div class="section">
+        <h2>Resumen y Estadísticas</h2>
+        <p class="stats">Total de personas inscritas: <span id="total-inscritos">0</span></p>
+        <div id="resumen-container">
+            <table id="tabla-resumen">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Nacimiento</th>
+                        <th>Total de Asistencias</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-resumen-body">
+                    <!-- Se llena dinámicamente -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let personas = JSON.parse(localStorage.getItem('asistencia_personas')) || [];
+    let registros = JSON.parse(localStorage.getItem('asistencia_registros')) || {};
+
+    const inputFecha = document.getElementById('fecha-reunion');
+    const hoy = new Date().toISOString().split('T')[0];
+    inputFecha.value = hoy;
+
+    const formPersona = document.getElementById('form-persona');
+    const inputNombre = document.getElementById('nombre-persona');
+    const inputNacimiento = document.getElementById('nacimiento-persona');
+    const inputContacto = document.getElementById('contacto-persona');
+    const tbodyAsistencia = document.getElementById('lista-asistencia-body');
+    const tbodyResumen = document.getElementById('lista-resumen-body');
+    const spanTotalInscritos = document.getElementById('total-inscritos');
+    const btnGuardarAsistencia = document.getElementById('guardar-asistencia');
+
+    formPersona.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nombre = inputNombre.value.trim();
+        const nacimiento = inputNacimiento.value;
+        const contacto = inputContacto.value.trim();
+
+        if (nombre && nacimiento) {
+            const nuevaPersona = {
+                id: Date.now().toString(),
+                nombre,
+                nacimiento,
+                contacto
+            };
+            personas.push(nuevaPersona);
+            guardarDatos();
+            renderizarTodo();
+            inputNombre.value = '';
+            inputNacimiento.value = '';
+            inputContacto.value = '';
+        }
+    });
+
+    function guardarDatos() {
+        localStorage.setItem('asistencia_personas', JSON.stringify(personas));
+        localStorage.setItem('asistencia_registros', JSON.stringify(registros));
+    }
+
+    // Función para formatear la fecha de AAAA-MM-DD a DD/MM/AAAA para que se vea más natural
+    function formatearFecha(fechaStr) {
+        if (!fechaStr) return '-';
+        const partes = fechaStr.split('-');
+        return ${partes[2]}/${partes[1]}/${partes[0]};
+    }
+
+    function renderizarTodo() {
+        spanTotalInscritos.textContent = personas.length;
+        
+        // Tabla de asistencia
+        tbodyAsistencia.innerHTML = '';
+        const fechaActual = inputFecha.value;
+        const asistentesHoy = registros[fechaActual] || [];
+
+        if (personas.length === 0) {
+            tbodyAsistencia.innerHTML = <tr><td colspan="5" style="text-align:center;">No hay personas inscritas aún.</td></tr>;
+        } else {
+            personas.forEach(p => {
+                const tr = document.createElement('tr');
+                const estaAsistiendo = asistentesHoy.includes(p.id);
+
+                tr.innerHTML = 
+                    <td>${p.nombre}</td>
+                    <td>${formatearFecha(p.nacimiento)}</td>
+                    <td>${p.contacto || '-'}</td>
+                    <td class="checkbox-cell">
+                        <input type="checkbox" class="check-asistencia" data-id="${p.id}" ${estaAsistiendo ? 'checked' : ''}>
+                    </td>
+                    <td>
+                        <button class="btn-danger" onclick="eliminarPersona('${p.id}')" style="padding: 5px 10px; font-size: 0.85rem;">Eliminar</button>
+                    </td>
+                ;
+                tbodyAsistencia.appendChild(tr);
+            });
+        }
+// Tabla de resumen
+        tbodyResumen.innerHTML = '';
+        personas.forEach(p => {
+            let totalAsistenciasPersona = 0;
+            Object.values(registros).forEach(listaAsistentes => {
+                if (listaAsistentes.includes(p.id)) {
+                    totalAsistenciasPersona++;
+                }
+            });
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = 
+                <td>${p.nombre}</td>
+                <td>${formatearFecha(p.nacimiento)}</td>
+                <td>${totalAsistenciasPersona} reuniones</td>
+            ;
+            tbodyResumen.appendChild(tr);
+        });
+    }
+
+    btnGuardarAsistencia.addEventListener('click', () => {
+        const fechaActual = inputFecha.value;
+        const checkboxes = document.querySelectorAll('.check-asistencia');
+        let asistenciasDelDia = [];
+
+        checkboxes.forEach(cb => {
+            if (cb.checked) {
+                asistenciasDelDia.push(cb.getAttribute('data-id'));
+            }
+        });
+
+        registros[fechaActual] = asistenciasDelDia;
+        guardarDatos();
+        renderizarTodo();
+        alert('¡Asistencia guardada correctamente!');
+    });
+
+    inputFecha.addEventListener('change', () => {
+        renderizarTodo();
+    });
+
+    window.eliminarPersona = function(id) {
+        if (confirm('¿Estás seguro de eliminar a esta persona de los registros?')) {
+            personas = personas.filter(p => p.id !== id);
+            Object.keys(registros).forEach(fecha => {
+                registros[fecha] = registros[fecha].filter(pId => pId !== id);
+            });
+            guardarDatos();
+            renderizarTodo();
+        }
+    }
+
+    renderizarTodo();
+</script>
+
+</body>
+</html>
